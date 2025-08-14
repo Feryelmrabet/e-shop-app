@@ -1,0 +1,180 @@
+@extends('layouts.app')
+@section('title', 'Category')
+
+@section('content')
+<div class="container mt-4">
+    <h1 
+        class="eshop-title mb-5"
+        style="
+            font-family: 'Pacifico', cursive;
+            font-size: 2.8rem;
+            color: #b48a78;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #e7b8a3 0%, #cfa18d 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        "
+    >
+        Products in "{{ $category->name }}"
+    </h1>
+
+    @if(session('success'))
+        <div id="success-alert" style="
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            z-index: 1050;
+            background: #e6ffed;
+            color: #207544;
+            border: 1px solid #b7ebc6;
+            border-radius: 8px;
+            padding: 14px 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+            font-size: 1rem;
+            font-weight: 500;
+            min-width: 200px;
+            text-align: center;
+            transition: opacity 0.3s;
+        ">
+            <span style="margin-right:8px;">&#10003;</span>
+            {{ session('success') }}
+        </div>
+        <script>
+            setTimeout(function() {
+                let alert = document.getElementById('success-alert');
+                if(alert) alert.style.opacity = '0';
+                setTimeout(function() {
+                    if(alert) alert.style.display = 'none';
+                }, 300);
+            }, 1800);
+        </script>
+    @endif
+
+    
+
+    <div class="row">
+        @foreach($products as $product)
+            @php
+                $favourites = session('favourites', []);
+                $isFav = in_array($product->id, $favourites);
+            @endphp
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 d-flex flex-column justify-content-between classy-card product-card"
+                     style="min-height: 420px; cursor:pointer;"
+                     data-product='{{ json_encode([
+                        "id" => $product->id,
+                        "title" => $product->title,
+                        "description" => $product->description,
+                        "image_url" => asset("storage/".$product->image),
+                        "price" => $product->price,
+                        "quantity" => $product->quantity,
+                        "isFav" => $isFav
+                     ]) }}'>
+                    @if($product->image)
+                        <img src="{{ asset('storage/'. $product->image) }}" class="card-img-top" style="height:220px; object-fit:cover; border-radius: 18px 18px 0 0;">
+                    @endif
+                    <div class="card-body">
+                        <h5 class="card-title">{{ $product->title }}</h5>
+                        <p class="card-text">{{ Str::limit($product->description, 50) }}</p>
+                        <p class="card-text"><strong>Price:</strong> ${{ $product->price }}</p>
+                    </div>
+                    <div class="card-footer bg-white border-0 d-flex align-items-center justify-content-between">
+                        <form action="{{ route('cart.add', $product->id) }}" method="POST" style="margin-bottom:0;">
+                            @csrf
+                            <button type="submit" class="btn btn-pink shadow-sm" {{ $product->quantity < 1 ? 'disabled' : '' }}>
+                                <i class="fas fa-shopping-cart"></i> Add to Cart
+                            </button>
+                        </form>
+                        <form action="{{ route('favourites.toggle', $product) }}" method="POST" style="display:inline;">
+                            @csrf
+                            <button type="submit"
+                                class="btn rounded-circle border-0 shadow-sm"
+                                style="background: {{ $isFav ? '#ffe6ea' : '#f8f9fa' }}; width:42px; height:42px; transition: background 0.2s;"
+                                title="{{ $isFav ? 'Remove from Favorites' : 'Add to Favorites' }}">
+                                <i class="fas fa-heart"
+                                   style="color:{{ $isFav ? '#ff6b81' : '#b48a78' }}; font-size:1.3rem;"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+</div>
+
+<!-- product display-->
+<div class="modal fade" id="productModal" tabindex="-1" aria-labelledby="productModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content classy-card" style="max-width:420px; margin:auto; border-radius:24px; box-shadow:0 8px 40px rgba(44,62,80,0.18);">
+      <div class="modal-header border-0" style="background:transparent;">
+        <h3 class="modal-title w-100 text-center" id="productModalLabel" style="font-family:'Pacifico',cursive; font-size:2rem; color:#b48a78;"></h3>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body d-flex flex-column align-items-center p-4" style="text-align:center;">
+        <img id="modalProductImage" src="" class="img-fluid mb-3" style="border-radius:18px; max-width:90%; max-height:220px;" />
+        <p id="modalProductDescription" class="mb-3" style="font-size:1.15rem;"></p>
+        <p><strong>Price:</strong> $<span id="modalProductPrice"></span></p>
+        <p id="modalProductStock"></p>
+        <form id="modalCartForm" method="POST" class="d-flex align-items-center gap-2 mb-3 w-100 justify-content-center">
+            @csrf
+            <input type="number" name="quantity" value="1" min="1" id="modalProductQuantity" class="form-control" style="width:80px;">
+            <button type="submit" class="btn btn-pink" id="modalAddToCartBtn" style="min-width:140px;">
+                <i class="fas fa-shopping-cart"></i> Add to Cart
+            </button>
+        </form>
+        <form id="modalFavForm" method="POST" style="display:inline;">
+            @csrf
+            <button type="submit"
+                class="btn rounded-circle border-0 shadow-sm"
+                id="modalFavBtn"
+                style="background: #f8f9fa; width:48px; height:48px; transition: background 0.2s;"
+                title="Add to Favorites">
+                <i class="fas fa-heart" id="modalFavIcon" style="color:#b48a78; font-size:1.6rem;"></i>
+            </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.product-card').forEach(function(card) {
+    card.addEventListener('click', function(e) {
+        if (e.target.closest('form')) return;
+        const product = JSON.parse(this.dataset.product);
+
+        document.getElementById('productModalLabel').textContent = product.title;
+        document.getElementById('modalProductImage').src = product.image_url;
+        document.getElementById('modalProductDescription').textContent = product.description;
+        document.getElementById('modalProductPrice').textContent = product.price;
+
+      
+        if (product.quantity < 1) {
+            document.getElementById('modalProductStock').innerHTML = '<span class="badge bg-danger">Out of Stock</span>';
+            document.getElementById('modalProductQuantity').style.display = 'none';
+            document.getElementById('modalAddToCartBtn').disabled = true;
+        } else {
+            document.getElementById('modalProductStock').innerHTML = '<span class="badge bg-success">In Stock: ' + product.quantity + '</span>';
+            document.getElementById('modalProductQuantity').style.display = '';
+            document.getElementById('modalProductQuantity').max = product.quantity;
+            document.getElementById('modalAddToCartBtn').disabled = false;
+        }
+
+        document.getElementById('modalCartForm').action = '/cart/add/' + product.id;
+        document.getElementById('modalProductQuantity').value = 1;
+
+        let favBtn = document.getElementById('modalFavBtn');
+        let favIcon = document.getElementById('modalFavIcon');
+        favBtn.style.background = product.isFav ? '#ffe6ea' : '#f8f9fa';
+        favBtn.title = product.isFav ? 'Remove from Favorites' : 'Add to Favorites';
+        favIcon.style.color = product.isFav ? '#ff6b81' : '#b48a78';
+
+        document.getElementById('modalFavForm').action = '/favourites/toggle/' + product.id;
+        let modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('productModal'));
+        modal.show();
+    });
+});
+</script>
+
+@endsection
